@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-1392
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.madeuptextilearticlesplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-1392")
+  (:iri-base "https://itonami.cloud/ns/made-up-textile-articles-plant-operations#")
+
+  (class :made-up-textile-articles-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:made-up-textile-articles-plant-operations/DomainGovernedArtifact])
+    (:primary-key :made-up-textile-articles-plant-operations/batchId)
+    (:required [:made-up-textile-articles-plant-operations/batchId :made-up-textile-articles-plant-operations/productCategory :made-up-textile-articles-plant-operations/fabricInputQuantity :made-up-textile-articles-plant-operations/outputQuantity :made-up-textile-articles-plant-operations/qualityGrade :made-up-textile-articles-plant-operations/defectRate :made-up-textile-articles-plant-operations/startedAt :made-up-textile-articles-plant-operations/operatorId])
+    (:invariant "Every ProductionBatch must have at least one ledger entry before its completedAt timestamp is set.")
+    (:meaning "Append-only audit ledger entry for each production batch recording quality grade and defect-rate readings."))
+
+  (class :made-up-textile-articles-plant-operations/EquipmentAsset
+    (:extends [:kotoba/Resource])
+    (:implements [:made-up-textile-articles-plant-operations/DomainGovernedArtifact])
+    (:primary-key :made-up-textile-articles-plant-operations/equipmentId)
+    (:required [:made-up-textile-articles-plant-operations/equipmentId :made-up-textile-articles-plant-operations/equipmentType :made-up-textile-articles-plant-operations/lineAssignment :made-up-textile-articles-plant-operations/lastMaintenanceAt :made-up-textile-articles-plant-operations/operationalStatus :made-up-textile-articles-plant-operations/safetyCertified :made-up-textile-articles-plant-operations/batchId])
+    (:invariant "A ProductionBatch cannot be started on an EquipmentAsset where safetyCertified is false.")
+    (:meaning "Governor contract that validates equipment safety certification before allowing a batch to proceed on a given line."))
+
+  (class :made-up-textile-articles-plant-operations/MaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:made-up-textile-articles-plant-operations/DomainGovernedArtifact])
+    (:primary-key :made-up-textile-articles-plant-operations/scheduleId)
+    (:required [:made-up-textile-articles-plant-operations/scheduleId :made-up-textile-articles-plant-operations/scheduledAt :made-up-textile-articles-plant-operations/completedAt :made-up-textile-articles-plant-operations/maintenanceType :made-up-textile-articles-plant-operations/technicianId :made-up-textile-articles-plant-operations/notes :made-up-textile-articles-plant-operations/equipmentId])
+    (:invariant "If defectRate exceeds the configured threshold for the productCategory, a QualityDefectConcern must be raised.")
+    (:meaning "DMN decision table that determines whether a defect-rate reading triggers a mandatory concern flag."))
+
+  (class :made-up-textile-articles-plant-operations/QualityDefectConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:made-up-textile-articles-plant-operations/DomainGovernedArtifact])
+    (:primary-key :made-up-textile-articles-plant-operations/concernId)
+    (:required [:made-up-textile-articles-plant-operations/concernId :made-up-textile-articles-plant-operations/severity :made-up-textile-articles-plant-operations/defectDescription :made-up-textile-articles-plant-operations/reportedAt :made-up-textile-articles-plant-operations/resolvedAt :made-up-textile-articles-plant-operations/isResolved :made-up-textile-articles-plant-operations/batchId])
+    (:invariant "A FinishedGoodsShipment can only be created for a ProductionBatch whose completedAt is non-null.")
+    (:meaning "BPMN phase in the langgraph-clj StateGraph that transitions a batch from production-complete to shipment-ready."))
+
+  (class :made-up-textile-articles-plant-operations/FinishedGoodsShipment
+    (:extends [:kotoba/Resource])
+    (:implements [:made-up-textile-articles-plant-operations/DomainGovernedArtifact])
+    (:primary-key :made-up-textile-articles-plant-operations/shipmentId)
+    (:required [:made-up-textile-articles-plant-operations/shipmentId :made-up-textile-articles-plant-operations/destinationAddress :made-up-textile-articles-plant-operations/totalQuantity :made-up-textile-articles-plant-operations/shippedAt :made-up-textile-articles-plant-operations/carrierName :made-up-textile-articles-plant-operations/trackingNumber :made-up-textile-articles-plant-operations/batchId])
+    (:invariant "Every PlantOperator action must be attributable to an operatorId with certificationLevel of at least 'basic'.")
+    (:meaning "Identity binding that links a PlantOperator to the operations they coordinate, ensuring qualified-operator governance."))
+
+  (class :made-up-textile-articles-plant-operations/PlantOperator
+    (:extends [:kotoba/Resource])
+    (:implements [:made-up-textile-articles-plant-operations/DomainGovernedArtifact])
+    (:primary-key :made-up-textile-articles-plant-operations/operatorId)
+    (:required [:made-up-textile-articles-plant-operations/operatorId :made-up-textile-articles-plant-operations/operatorName :made-up-textile-articles-plant-operations/certificationLevel :made-up-textile-articles-plant-operations/activeSince :made-up-textile-articles-plant-operations/isOnShift])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A qualified human operator responsible for coordinating plant operations and maintaining operating records."))
+
+  (relation :made-up-textile-articles-plant-operations/batchProducedOnEquipment
+    (:from :made-up-textile-articles-plant-operations/ProductionBatch)
+    (:to :made-up-textile-articles-plant-operations/EquipmentAsset)
+    (:foreign-key :made-up-textile-articles-plant-operations/batchId))
+
+  (relation :made-up-textile-articles-plant-operations/equipmentMaintainedBySchedule
+    (:from :made-up-textile-articles-plant-operations/EquipmentAsset)
+    (:to :made-up-textile-articles-plant-operations/MaintenanceSchedule)
+    (:foreign-key :made-up-textile-articles-plant-operations/equipmentId))
+
+  (relation :made-up-textile-articles-plant-operations/batchHasQualityConcern
+    (:from :made-up-textile-articles-plant-operations/ProductionBatch)
+    (:to :made-up-textile-articles-plant-operations/QualityDefectConcern)
+    (:foreign-key :made-up-textile-articles-plant-operations/batchId))
+
+  (relation :made-up-textile-articles-plant-operations/batchShippedAsGoods
+    (:from :made-up-textile-articles-plant-operations/ProductionBatch)
+    (:to :made-up-textile-articles-plant-operations/FinishedGoodsShipment)
+    (:foreign-key :made-up-textile-articles-plant-operations/batchId))
+
+  (relation :made-up-textile-articles-plant-operations/operatorCoordinatesBatch
+    (:from :made-up-textile-articles-plant-operations/PlantOperator)
+    (:to :made-up-textile-articles-plant-operations/ProductionBatch)
+    (:foreign-key :made-up-textile-articles-plant-operations/operatorId))
+
+  (action :made-up-textile-articles-plant-operations/log-production-batch
+    (:target :made-up-textile-articles-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Record a new production batch with cutting/sewing/hemming/quilting output-quality data including quality grade and defect-rate readings."))
+
+  (action :made-up-textile-articles-plant-operations/schedule-equipment-maintenance
+    (:target :made-up-textile-articles-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or update a maintenance schedule entry for a piece of production-line equipment."))
+
+  (action :made-up-textile-articles-plant-operations/flag-quality-defect-concern
+    (:target :made-up-textile-articles-plant-operations/QualityDefectConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Raise a new quality-defect or equipment-safety concern flag against a production batch."))
+
+  (action :made-up-textile-articles-plant-operations/dispatch-finished-goods-shipment
+    (:target :made-up-textile-articles-plant-operations/FinishedGoodsShipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create an outbound shipment record for finished made-up textile articles from a production batch."))
+
+  (action :made-up-textile-articles-plant-operations/resolve-defect-concern
+    (:target :made-up-textile-articles-plant-operations/QualityDefectConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a quality defect concern as resolved with a resolution timestamp."))
+
+  (action :made-up-textile-articles-plant-operations/certify-equipment-safety
+    (:target :made-up-textile-articles-plant-operations/EquipmentAsset)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Update the safety certification status of a production-line equipment asset."))
+
+)
